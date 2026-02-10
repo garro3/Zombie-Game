@@ -306,21 +306,6 @@ public abstract class Unit {
             }
         }
 
-        // Priority 2: Attack enemy base if in range and no units to fight
-        // if (targetBase != null && target == null) {
-        //     double distanceToBase = calculateDistanceToBase();
-        //     if (distanceToBase <= BASE_ATTACK_RANGE && attackCooldown <= 0) {
-        //         System.out.println(this.getClass().getSimpleName() + " attacks enemy BASE" +
-        //                 " (HP: " + targetBase.getHealth() + " -> " + (targetBase.getHealth() - attackDamage) + ")");
-        //         targetBase.takeDamage(attackDamage);
-        //         attackCooldown = attackSpeed;
-        //         currentState = UnitState.ATTACKING;
-        //         attackAnimationTimer = getAttackAnimationDuration();
-        //         this.stateTime = 0f;
-        //         return;
-        //     }
-        // }
-        // No default fallback here; attacks are handled above for targets or base.
     }
 
 

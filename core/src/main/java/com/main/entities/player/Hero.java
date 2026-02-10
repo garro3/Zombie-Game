@@ -10,8 +10,10 @@ import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.main.entities.Unit;
+import com.main.entities.units.Sniper;
 import com.main.map.WarMap;
 import com.main.weapons.Machette;
+import com.main.weapons.SniperRifle;
 import com.main.weapons.Weapon;
 
 public class Hero extends Unit {
@@ -27,12 +29,13 @@ public class Hero extends Unit {
     protected int dexterity;
     protected int agility;
     protected Weapon weapon;
-    
+
     // Gold system
     protected int gold = 0;
     protected int maxHealth = 500;
     private WarMap map;
     private Animation<TextureRegion> walkRight, walkLeft, walkUp, walkDown;
+
     // uses inherited stateTime from Unit
     private boolean moving = false;
     private Direction direction = Direction.DOWN;
@@ -62,11 +65,14 @@ public class Hero extends Unit {
         walkDown = new Animation<>(FRAME_DURATIONW, downFrames);
         walkDown.setPlayMode(Animation.PlayMode.LOOP);
         this.health = 500;
-        this.weapon = new Machette();
+        this.weapon = new SniperRifle();
+        System.out.println("Hero weapon: Range=" + weapon.getRange() + 
+    ", Damage=" + weapon.getDamage() + 
+    ", AttackSpeed=" + weapon.getAttackSpeed());
         this.speed = 8;
         this.attackSpeed = 1;
         this.map = map;
-        
+
         // initialiser gold
         this.gold = 50; // Start with 50 gold
     }
@@ -88,24 +94,45 @@ public class Hero extends Unit {
      * @param mapWidth  Largeur de la map en pixels
      * @param mapHeight Hauteur de la map en pixels
      */
-
     public void update(float delta, float mapWidth, float mapHeight, List<Unit> units) {
+        System.out.println("=====================================");
+        System.out.println("HERO UPDATE CALLED");
+        System.out.println("=====================================");
+        // Cache closest enemy calculation to avoid 4 calls per frame
+        Unit closestEnemy = this.findClosestEnemy(units);
+
+        // 🔍 DEBUG: Affiche les ennemis détectés
+        System.out.println("Enemies count: " + units.size() + 
+            ", ClosestEnemy: " + (closestEnemy != null ? closestEnemy.getClass().getSimpleName() : "NULL"));
+
+        // Attaque avec la touche ESPACE
+        if (Gdx.input.isKeyPressed(Input.Keys.SPACE)) {
+            System.out.println("⚡ SPACE pressed!");
+            if (closestEnemy != null && !closestEnemy.isDead()) {
+                this.setTarget(closestEnemy);
+                this.attack();
+            } else {
+                System.out.println("❌ No valid target");
+            }
+        }
+        this.updateCooldown(delta);
+
         // Déplacement avec les touches WASD ou flèches
         moving = false;
         if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
-            moveRight(delta, mapWidth, units);
+            tryMove(speed * delta * 60, 0, mapWidth, mapHeight, closestEnemy);
             moving = true;
             direction = Direction.RIGHT;
         } else if (Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP)) {
-            moveUp(delta, mapHeight, units);
+            tryMove(0, speed * delta * 60, mapWidth, mapHeight, closestEnemy);
             moving = true;
             direction = Direction.UP;
         } else if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
-            moveLeft(delta, units);
+            tryMove(-speed * delta * 60, 0, mapWidth, mapHeight, closestEnemy);
             moving = true;
             direction = Direction.LEFT;
         } else if (Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN)) {
-            moveDown(delta, units);
+            tryMove(0, -speed * delta * 60, mapWidth, mapHeight, closestEnemy);
             moving = true;
             direction = Direction.DOWN;
         }
@@ -117,71 +144,64 @@ public class Hero extends Unit {
         }
     }
 
+    /**
+     * Unified movement method - replaces moveUp/Down/Left/Right
+     * 
+     * @param deltaX       X velocity
+     * @param deltaY       Y velocity
+     * @param mapWidth     Map width boundary
+     * @param mapHeight    Map height boundary
+     * @param closestEnemy Cached closest enemy for collision
+     */
+    private void tryMove(float deltaX, float deltaY, float mapWidth, float mapHeight, Unit closestEnemy) {
+        float newX = this.posX + deltaX;
+        float newY = this.posY + deltaY;
+
+        // Check map collision and enemy collision
+        if (!map.isCollisionRect(newX, newY, this.width, this.height) &&
+                !checkHeroEnemyCollisions(newX, newY, closestEnemy)) {
+
+            // Apply boundaries and set position
+            newX = Math.max(0, Math.min(newX, mapWidth - this.width));
+            newY = Math.max(0, Math.min(newY, mapHeight - this.height));
+
+            this.setSpritePosX(newX);
+            this.setSpritePosY(newY);
+        }
+    }
+
     private boolean checkHeroEnemyCollisions(float newX, float newY, Unit enemy) {
-        if (enemy != null){
-            if (enemy.isDead()) 
-                return false;
-            
-            // Simple collision detection using bounding boxes
-            float enemyX = enemy.getPosX();
-            float enemyY = enemy.getPosY();
-            
-            // Calculate distance between hero and enemy
-            float dx = newX - enemyX;
-            float dy = newY - enemyY;
-            float distance = (float) Math.sqrt(dx * dx + dy * dy);
-            // System.out.println("Distanche with " + enemy.getClass().getSimpleName() + " " + distance);
-            if (distance < 50f) {
-                System.out.println("Hero hard stuck in Zombie");
-                return true;
-            }
+        if (enemy == null || enemy.isDead()) {
             return false;
+        }
+
+        // Calculate distance between hero and enemy
+        float dx = newX - enemy.getPosX();
+        float dy = newY - enemy.getPosY();
+        float distance = (float) Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < 50f) {
+            System.out.println("Hero hard stuck in Zombie");
+            return true;
         }
         return false;
     }
 
+    // Keep public methods for backward compatibility
     public void moveUp(float delta, float mapHeight, List<Unit> enemies) {
-        float newY = this.getPosY() + speed * delta * 60; // delta pour smooth movement
-        if (!map.isCollisionRect(this.posX, newY, this.width, this.height) && !checkHeroEnemyCollisions(this.posX, newY, this.findClosestEnemy(enemies))) {
-            if (newY + this.height > mapHeight) {
-                this.setSpritePosY(mapHeight - this.height);
-            } else {
-                this.setSpritePosY(newY);
-            }
-        }
+        tryMove(0, speed * delta * 60, Float.MAX_VALUE, mapHeight, findClosestEnemy(enemies));
     }
 
     public void moveDown(float delta, List<Unit> enemies) {
-        float newY = this.getPosY() - speed * delta * 60;
-        if (!map.isCollisionRect(this.posX, newY, this.width, this.height) && !checkHeroEnemyCollisions(this.posX, newY, this.findClosestEnemy(enemies))) {
-            if (newY < 0) {
-                this.setSpritePosY(0);
-            } else {
-                this.setSpritePosY(newY);
-            }
-        }
+        tryMove(0, -speed * delta * 60, Float.MAX_VALUE, Float.MAX_VALUE, findClosestEnemy(enemies));
     }
 
     public void moveLeft(float delta, List<Unit> enemies) {
-        float newX = this.getPosX() - speed * delta * 60;
-        if (!map.isCollisionRect(newX, this.posY, this.width, this.height) && !checkHeroEnemyCollisions(newX, this.posY, this.findClosestEnemy(enemies))) {
-            if (newX < 0) {
-                this.setSpritePosX(0);
-            } else {
-                this.setSpritePosX(newX);
-            }
-        }
+        tryMove(-speed * delta * 60, 0, Float.MAX_VALUE, Float.MAX_VALUE, findClosestEnemy(enemies));
     }
 
     public void moveRight(float delta, float mapWidth, List<Unit> enemies) {
-        float newX = this.getPosX() + speed * delta * 60;
-        if (!map.isCollisionRect(newX, this.posY, this.width, this.height) && !checkHeroEnemyCollisions(newX, this.posY, this.findClosestEnemy(enemies))) {
-            if (newX + this.width > mapWidth) {
-                this.setSpritePosX(mapWidth - this.width);
-            } else {
-                this.setSpritePosX(newX);
-            }
-        }
+        tryMove(speed * delta * 60, 0, mapWidth, Float.MAX_VALUE, findClosestEnemy(enemies));
     }
 
     public void setWeapon(Weapon weapon) {
@@ -195,7 +215,14 @@ public class Hero extends Unit {
         if (target == null || target.isDead()) {
             return;
         }
+        double distance = Math.sqrt(Math.pow(this.posX - target.getPosX(), 2) +
+                Math.pow(this.posY - target.getPosY(), 2));
+        if (distance > weapon.getRange()) { // ✅ Range de l'arme équipée
+            return;
+        }
         if (attackCooldown <= 0 && weapon != null) {
+            System.out.println("🎯 Hero tries to attack! Target: " + 
+    (target != null ? target.getClass().getSimpleName() : "null"));
             if (weapon.getMunitions() > 0 || weapon.getMaxMunitions() == -1) {
                 weapon.attack();
                 int totalDamage = weapon.getDamage();
@@ -252,25 +279,28 @@ public class Hero extends Unit {
     }
 
     // === HEALTH SYSTEM ===
-    
+
     /**
      * Get current health
+     * 
      * @return Current health value
      */
     public int getCurrentHealth() {
         return this.health;
     }
-    
+
     /**
      * Get maximum health
+     * 
      * @return Maximum health value
      */
     public int getMaxHealth() {
         return this.maxHealth;
     }
-    
+
     /**
      * Set maximum health
+     * 
      * @param maxHealth New maximum health
      */
     public void setMaxHealth(int maxHealth) {
@@ -279,43 +309,48 @@ public class Hero extends Unit {
             this.health = maxHealth;
         }
     }
-    
+
     /**
      * Heal the hero
+     * 
      * @param amount Amount to heal
      */
     public void heal(int amount) {
         this.health = Math.min(maxHealth, this.health + amount);
     }
-    
+
     // === GOLD SYSTEM ===
-    
+
     /**
      * Get current gold amount
+     * 
      * @return Current gold
      */
     public int getGold() {
         return this.gold;
     }
-    
+
     /**
      * Set gold amount directly
+     * 
      * @param gold Gold amount to set
      */
     public void setGold(int gold) {
         this.gold = Math.max(0, gold);
     }
-    
+
     /**
      * Add gold to current amount
+     * 
      * @param amount Amount to add
      */
     public void addGold(int amount) {
         this.gold += amount;
     }
-    
+
     /**
      * Remove gold from current amount
+     * 
      * @param amount Amount to remove
      * @return true if successful, false if not enough gold
      */

@@ -100,6 +100,7 @@ public class GameScreen implements Screen {
 
     @Override
     public void render(float delta) {
+        System.out.println("=== RENDER FRAME ===");
         update(delta);
 
         ScreenUtils.clear(0.15f, 0.15f, 0.2f, 1f);
