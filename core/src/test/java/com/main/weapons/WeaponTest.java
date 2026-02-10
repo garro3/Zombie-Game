@@ -4,13 +4,20 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.Mock;
+
+import com.badlogic.gdx.audio.Sound;
 
 public class WeaponTest {
+
+    @Mock
+    private Sound mockSound;
 
     // Classe concrète pour tester la classe abstraite Weapon
     private class TestWeapon extends Weapon {
         public TestWeapon(int damage, int range, int as, int maxMun) {
             super(damage, range, as, maxMun);
+            
         }
     }
 
@@ -19,6 +26,7 @@ public class WeaponTest {
     @Before
     public void setUp() {
         weapon = new TestWeapon(50, 200, 10, 30);
+        weapon.setReloadSound(mockSound);
     }
 
     @Test
@@ -26,7 +34,7 @@ public class WeaponTest {
         assertNotNull(weapon);
         assertEquals(50, weapon.getDamage());
         assertEquals(200, weapon.getRange());
-        assertEquals(10, weapon.getAttackSpeed());
+        assertEquals(10, weapon.getAttackSpeed(), 0.01f);
         assertEquals(30, weapon.getMaxMunitions());
         assertEquals(30, weapon.getMunitions());
     }
@@ -43,7 +51,7 @@ public class WeaponTest {
 
     @Test
     public void testGetAttackSpeed() {
-        assertEquals(10, weapon.getAttackSpeed());
+        assertEquals(10, weapon.getAttackSpeed(), 0.01f);
     }
 
     @Test
